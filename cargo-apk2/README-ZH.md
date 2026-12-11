@@ -12,7 +12,7 @@
 
 此工具打包 APK 非常简单高效，无需配置 Gradle 环境，因此非常适合刚接触 Rust 语言的新手。此工具主要用于创建基于 [`NativeActivity`] 的应用。请参阅 [`android-activity`]、[`ndk`] 文档。
 
-与 `cargo-apk` 相比，`cargo-apk2` 还支持将各种基于 Java 虚拟机的源代码编译为 DEX 文件作为 APK 的一部分；支持声明多个 Activity 和 Service。
+与 `cargo-apk` 相比，`cargo-apk2` 还支持将各种基于 Java 虚拟机的源代码编译为 DEX 文件作为 APK 的一部分；支持声明多个 Activity、Service 和广播接收器（receiver）。
 
 [`cargo-apk`]: https://crates.io/crates/cargo-apk
 [`NativeActivity`]: https://developer.android.google.cn/reference/android/app/NativeActivity
@@ -354,6 +354,36 @@ process = ":my_service"
 name = "android.accessibilityservice"
 # 引用 XML 资源
 resource = "@xml/accessibilityservice"
+
+# 支持多个 `receiver` 元素，例如桌面小组件（AppWidget）提供者。
+# 参见 https://developer.android.google.cn/guide/topics/manifest/receiver-element
+[[package.metadata.android.application.receiver]]
+
+# 实现接收器的 BroadcastReceiver 子类的名称。这是一个完全限定的类名称，
+# 或者以句点开头的名称（会附加到软件包名称之后）。
+name = ".MyWidget"
+
+# 系统是否可以实例化接收器。默认值为 "true"。
+enabled = true
+
+# 接收器是否可以接收来自其应用之外的来源的消息。
+exported = true
+
+# 接收器的用户可读标签，例如小组件选择器中显示的组件名称。
+label = "@string/widget_label"
+
+# 广播发送者向接收器发送消息所需的权限名称。
+permission = "android.permission.BIND_APPWIDGET"
+
+# 接收器运行所在的进程名称。
+process = ":my_receiver"
+
+[[package.metadata.android.application.receiver.intent_filter]]
+actions = ["android.appwidget.action.APPWIDGET_UPDATE"]
+
+[[package.metadata.android.application.receiver.meta_data]]
+name = "android.appwidget.provider"
+resource = "@xml/widget_info"
 
 # 通过 `adb reverse` 设置反向端口转发，这意味着如果 Android 设备连接到 `localhost` 上的端口 `1338`，
 # 它将被路由到主机上的端口 `1338`。源和目标端口可以不同，请参阅 `adb` 帮助页面以获取可能的配置。

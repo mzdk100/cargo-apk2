@@ -1,5 +1,10 @@
 # 已发布
 
+# 1.6.0 (2026-12-12)
+
+- 新增 `[[package.metadata.android.application.receiver]]` 支持：可声明广播接收器（如桌面小组件 `android.appwidget.provider` 提供者），字段与 `service` 元素对齐（`name`、`enabled`、`exported`、`label`、`permission`、`process`，以及 `intent_filter` 与 `meta_data` 子元素，[#29](https://github.com/mzdk100/cargo-apk2/pull/29)）。
+- 更新依赖项：`clap` 4.6.10、`eframe` 0.38.0、`env_logger` 0.11.13、`anyhow` 1.0.105、`log` 0.4.35、`serde` 1.0.230、`slint` 1.19.1、`toml` 1.2.3、`which` 8.0.7、`winit` 0.31.0-beta.5；并刷新 `Cargo.lock` 传递依赖。
+
 # 1.5.0 (2026-10-18)
 
 - 新增 `banner` 配置项，支持为 Android TV 应用指定启动器横幅（序列化为 `android:banner` 属性，[#28](https://github.com/mzdk100/cargo-apk2/pull/28)）。

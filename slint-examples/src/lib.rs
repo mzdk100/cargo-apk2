@@ -1,6 +1,8 @@
 #![cfg(target_os = "android")]
 
 slint::slint! {
+    #[edition = "1.19"]
+
     import { AboutSlint, Button, LineEdit, ScrollView, VerticalBox } from "std-widgets.slint";
 
     export component MainWindow inherits Window {
