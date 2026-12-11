@@ -116,6 +116,46 @@ pub struct Service {
     pub intent_filter: Vec<IntentFilter>,
 }
 
+/// Android [receiver 元素](https://developer.android.com/guide/topics/manifest/receiver-element).
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct Receiver {
+    #[serde(rename(serialize = "@android:name"))]
+    #[serde(default)]
+    pub name: String,
+    #[serde(
+        rename(serialize = "@android:enabled"),
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub enabled: Option<bool>,
+    #[serde(
+        rename(serialize = "@android:exported"),
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub exported: Option<bool>,
+    #[serde(
+        rename(serialize = "@android:label"),
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub label: Option<String>,
+    #[serde(
+        rename(serialize = "@android:permission"),
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub permission: Option<String>,
+    #[serde(
+        rename(serialize = "@android:process"),
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub process: Option<String>,
+
+    #[serde(rename(serialize = "meta-data"))]
+    #[serde(default)]
+    pub meta_data: Vec<MetaData>,
+    #[serde(rename(serialize = "intent-filter"))]
+    #[serde(default)]
+    pub intent_filter: Vec<IntentFilter>,
+}
+
 /// Android [application 元素](https://developer.android.com/guide/topics/manifest/application-element), containing an [`Activity`] element.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct Application {
@@ -177,6 +217,9 @@ pub struct Application {
     #[serde(rename = "service")]
     #[serde(default)]
     pub services: Vec<Service>,
+    #[serde(rename = "receiver")]
+    #[serde(default)]
+    pub receivers: Vec<Receiver>,
 }
 
 /// Android [activity 元素](https://developer.android.com/guide/topics/manifest/activity-element).
@@ -501,4 +544,44 @@ fn default_activity_name() -> String {
 
 fn default_config_changes() -> Option<String> {
     Some("orientation|keyboardHidden|screenSize".to_string())
+}
+
+#[cfg(test)]
+mod receiver_tests {
+    use super::*;
+
+    #[test]
+    fn serializes_receiver() {
+        let manifest = AndroidManifest {
+            application: Application {
+                receivers: vec![Receiver {
+                    name: ".MyWidget".into(),
+                    exported: Some(true),
+                    label: Some("@string/widget_label".into()),
+                    meta_data: vec![MetaData {
+                        name: "android.appwidget.provider".into(),
+                        value: None,
+                        resource: Some("@xml/widget_info".into()),
+                    }],
+                    intent_filter: vec![IntentFilter {
+                        actions: vec!["android.appwidget.action.APPWIDGET_UPDATE".into()],
+                        categories: vec![],
+                        data: vec![],
+                    }],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let dir = std::env::temp_dir().join("ndk_build2_receiver_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        manifest.write_to(&dir).unwrap();
+        let xml = std::fs::read_to_string(dir.join("AndroidManifest.xml")).unwrap();
+        assert!(xml.contains(r#"<receiver android:name=".MyWidget" android:exported="true" android:label="@string/widget_label">"#));
+        assert!(xml.contains(r#"<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>"#));
+        assert!(
+            xml.contains(r#"<action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>"#)
+        );
+    }
 }

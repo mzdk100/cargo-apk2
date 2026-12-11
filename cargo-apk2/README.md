@@ -14,7 +14,7 @@ Tool for creating Android packages from native Rust crates. We have created this
 
 This tool requires minimal setup and tooling, without the requirement of Gradle configuration. Ideal for apps that provide a [`NativeActivity`] via [`android-activity`] and [`ndk`].
 
-In addition to features available in `cargo-apk`, this tool supports compiling sources of JVM-based languages into DEX data to be packaged in the APK file; declaration of multiple activities and even services are supported.
+In addition to features available in `cargo-apk`, this tool supports compiling sources of JVM-based languages into DEX data to be packaged in the APK file; declaration of multiple activities, services and broadcast receivers are supported.
 
 [`cargo-apk`]: https://crates.io/crates/cargo-apk
 [`NativeActivity`]: https://developer.android.com/reference/android/app/NativeActivity
@@ -393,6 +393,36 @@ process = ":my_service"
 name = "android.accessibilityservice"
 # References a XML resource.
 resource = "@xml/accessibilityservice"
+
+# Supports multiple `receiver` elements, for example home-screen widget providers.
+# See https://developer.android.com/guide/topics/manifest/receiver-element
+[[package.metadata.android.application.receiver]]
+
+# The name of the BroadcastReceiver subclass that implements the receiver. This is a fully
+# qualified class name, or a name starting with a period that is appended to the package name.
+name = ".MyWidget"
+
+# Whether the receiver can be instantiated by the system. The default value is "true".
+enabled = true
+
+# Whether the receiver can receive messages from sources outside its application.
+exported = true
+
+# A user-readable label for the receiver, such as the widget name shown in the widget picker.
+label = "@string/widget_label"
+
+# The name of a permission that broadcasters need to send a message to the receiver.
+permission = "android.permission.BIND_APPWIDGET"
+
+# The name of the process in which the receiver runs.
+process = ":my_receiver"
+
+[[package.metadata.android.application.receiver.intent_filter]]
+actions = ["android.appwidget.action.APPWIDGET_UPDATE"]
+
+[[package.metadata.android.application.receiver.meta_data]]
+name = "android.appwidget.provider"
+resource = "@xml/widget_info"
 
 # Set up reverse port forwarding through `adb reverse`, meaning that if the
 # Android device connects to `localhost` on port `1338` it will be routed to
