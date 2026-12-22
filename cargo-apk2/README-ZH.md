@@ -239,6 +239,11 @@ banner = "@drawable/tv_banner"
 # 指定面向用户的应用名称。默认为编译后的工件名称（Rust 包名）。
 label = "Application Name"
 
+# 参见 https://developer.android.google.cn/guide/topics/manifest/application-element#allowbackup
+#
+# 未设置时，Android 默认允许备份。
+allow_backup = false
+
 # 参见 https://developer.android.google.cn/guide/topics/manifest/application-element#extractNativeLibs
 extract_native_libs = true
 
