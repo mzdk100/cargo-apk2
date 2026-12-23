@@ -260,6 +260,11 @@ banner = "@drawable/tv_banner"
 # User-readable application name. Defaults to the compiled artifact's name.
 label = "Application Name"
 
+# See https://developer.android.com/guide/topics/manifest/application-element#allowbackup
+#
+# Android allows backups when this is not set.
+allow_backup = false
+
 # See https://developer.android.com/guide/topics/manifest/application-element#extractNativeLibs
 extract_native_libs = true
 

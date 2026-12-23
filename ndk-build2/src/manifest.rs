@@ -175,6 +175,11 @@ pub struct Application {
     )]
     pub has_code: Option<bool>,
     #[serde(
+        rename(serialize = "@android:allowBackup"),
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub allow_backup: Option<bool>,
+    #[serde(
         rename(serialize = "@android:hasFragileUserData"),
         skip_serializing_if = "Option::is_none"
     )]
