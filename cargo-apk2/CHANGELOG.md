@@ -1,5 +1,11 @@
 # 已发布
 
+# 1.7.0 (2026-12-23)
+
+- 新增 `allow_backup` 配置项（`[package.metadata.android.application]`），序列化为 `android:allowBackup`，未设置时不写入 Manifest，由 Android 保持默认的允许备份行为（[#30](https://github.com/mzdk100/cargo-apk2/pull/30)）。
+- 改进对最新 Android SDK 平台目录的支持：正确解析带次版本的平台目录（如 `android-36.1`、`android-37.2`），同一 API 级别安装了多个次版本时固定选择最高次版本（`platform_dir`/`android_jar`），并修正 `platforms` 列表中重复 API 级别与顺序不稳定的问题。
+- 更新依赖项：`quick-xml` 0.43.0、`eframe` 0.38.1、`jni` 0.22.5、`thiserror` 2.0.23；并刷新 `Cargo.lock` 传递依赖。
+
 # 1.6.0 (2026-12-12)
 
 - 新增 `[[package.metadata.android.application.receiver]]` 支持：可声明广播接收器（如桌面小组件 `android.appwidget.provider` 提供者），字段与 `service` 元素对齐（`name`、`enabled`、`exported`、`label`、`permission`、`process`，以及 `intent_filter` 与 `meta_data` 子元素，[#29](https://github.com/mzdk100/cargo-apk2/pull/29)）。

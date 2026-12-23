@@ -22,6 +22,45 @@ fn invalid_ndk(ndk_path: &Path, reason: impl Into<String>) -> NdkError {
     )
 }
 
+/// 解析 SDK `platforms` 目录名 `android-<API>[.<次版本>]`，返回 `(API 级别, 次版本)`。
+///
+/// Android 16 起平台目录可能带次版本（如 `android-36.1`、`android-37.2`），
+/// 未带次版本或次版本为 `0` 时按 0 处理；无法识别的名称（如预览版代号）返回 `None`。
+fn parse_platform_dir_name(name: &str) -> Option<(u32, u32)> {
+    let version = name.strip_prefix("android-")?;
+    let (level, minor) = version.split_once('.').unwrap_or((version, "0"));
+    Some((level.parse().ok()?, minor.parse().ok()?))
+}
+
+/// 列出已安装的 SDK 平台，返回去重并升序排列的 API 级别（忽略次版本与预览版目录名）。
+fn installed_platform_levels(platforms_dir: &Path) -> Result<Vec<u32>, NdkError> {
+    let mut levels: Vec<u32> = read_dir(platforms_dir)
+        .or(Err(NdkError::PathNotFound(platforms_dir.to_path_buf())))?
+        .filter_map(|path| path.ok())
+        .filter(|path| path.path().is_dir())
+        .filter_map(|path| path.file_name().into_string().ok())
+        .filter_map(|name| parse_platform_dir_name(&name).map(|(level, _minor)| level))
+        .collect();
+    levels.sort_unstable();
+    levels.dedup();
+    Ok(levels)
+}
+
+/// 在 `platforms` 目录中查找指定 API 级别的平台目录；同一 API 级别有多个次版本时返回最高的次版本。
+fn find_platform_dir(platforms_dir: &Path, platform: u32) -> Option<PathBuf> {
+    read_dir(platforms_dir)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let (level, minor) = parse_platform_dir_name(&name)?;
+            (level == platform).then_some((minor, entry.path()))
+        })
+        .max_by_key(|(minor, _path)| *minor)
+        .map(|(_minor, path)| path)
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ndk {
     build_tools_path: PathBuf,
@@ -141,17 +180,7 @@ impl Ndk {
         let max_platform_level = platform_level("NDK_MAX_PLATFORM_LEVEL")?;
 
         let platforms_dir = sdk_path.join("platforms");
-        let installed_platforms: Vec<u32> = read_dir(&platforms_dir)
-            .or(Err(NdkError::PathNotFound(platforms_dir)))?
-            .filter_map(|path| path.ok())
-            .filter(|path| path.path().is_dir())
-            .filter_map(|path| path.file_name().into_string().ok())
-            .filter_map(|name| {
-                name.strip_prefix("android-")
-                    .and_then(|api| api.split('.').next())
-                    .and_then(|api| api.parse::<u32>().ok())
-            })
-            .collect();
+        let installed_platforms = installed_platform_levels(&platforms_dir)?;
 
         let platforms: Vec<u32> = installed_platforms
             .iter()
@@ -264,40 +293,24 @@ impl Ndk {
         self.highest_supported_platform().min(37)
     }
 
+    /// 返回指定 API 级别的平台目录。
+    ///
+    /// 同一 API 级别可安装多个次版本（如 `android-37.0`、`android-37.2`），此时返回最高的次版本。
     pub fn platform_dir(&self, platform: u32) -> Result<PathBuf, NdkError> {
-        let platforms_dir = self.android_sdk().join("platforms");
-        // Try exact match first (e.g. "android-36"), then versioned (e.g. "android-37.0")
-        let exact = platforms_dir.join(format!("android-{}", platform));
-        if exact.exists() {
-            return Ok(exact);
-        }
-        if let Ok(entries) = std::fs::read_dir(&platforms_dir) {
-            for entry in entries.flatten() {
-                let name = entry.file_name();
-                let name = name.to_string_lossy();
-                if let Some(api) = name.strip_prefix("android-")
-                    && api.split('.').next() == Some(&platform.to_string())
-                {
-                    return Ok(entry.path());
-                }
-            }
-        }
-        Err(NdkError::PlatformNotFound(platform))
+        find_platform_dir(&self.android_sdk().join("platforms"), platform)
+            .ok_or(NdkError::PlatformNotFound(platform))
     }
 
     pub fn android_jar(&self, api_level: u32) -> Result<PathBuf, NdkError> {
-        // Try via android_build crate first, then fall back to platform_dir lookup
+        // 优先使用最高次版本的平台目录（如 "android-37.2"），再回退到 android_build 的查找
+        if let Ok(dir) = self.platform_dir(api_level) {
+            let android_jar = dir.join("android.jar");
+            if android_jar.exists() {
+                return Ok(android_jar);
+            }
+        }
         if let Some(android_jar) =
             android_build::android_jar(Some(format!("android-{}", api_level).as_str()))
-        {
-            return Ok(android_jar);
-        }
-        // Handle new SDK naming like "android-37.0"
-        if let Some(android_jar) = self
-            .platform_dir(api_level)
-            .ok()
-            .map(|dir| dir.join("android.jar"))
-            .filter(|path| path.exists())
         {
             return Ok(android_jar);
         }
@@ -631,6 +644,49 @@ mod tests {
     fn test_detect() {
         let ndk = Ndk::from_env().unwrap();
         assert_eq!(ndk.build_tools_version(), "29.0.2");
-        assert_eq!(ndk.platforms(), &[29, 28]);
+        assert_eq!(ndk.platforms(), &[28, 29]);
+    }
+
+    #[test]
+    fn parses_platform_dir_names() {
+        assert_eq!(parse_platform_dir_name("android-36"), Some((36, 0)));
+        assert_eq!(parse_platform_dir_name("android-37.0"), Some((37, 0)));
+        assert_eq!(parse_platform_dir_name("android-37.2"), Some((37, 2)));
+        assert_eq!(parse_platform_dir_name("android-CANARY"), None);
+        assert_eq!(parse_platform_dir_name("other-37"), None);
+    }
+
+    #[test]
+    fn selects_highest_platform_minor() {
+        let root = std::env::temp_dir().join("ndk_build2_platform_tests");
+        let _ = std::fs::remove_dir_all(&root);
+        let platforms_dir = root.join("platforms");
+        for name in [
+            "android-36",
+            "android-36.1",
+            "android-37.0",
+            "android-37.2",
+            "android-38",
+        ] {
+            std::fs::create_dir_all(platforms_dir.join(name)).unwrap();
+        }
+        assert_eq!(
+            installed_platform_levels(&platforms_dir).unwrap(),
+            vec![36, 37, 38]
+        );
+        assert_eq!(
+            find_platform_dir(&platforms_dir, 36),
+            Some(platforms_dir.join("android-36.1"))
+        );
+        assert_eq!(
+            find_platform_dir(&platforms_dir, 37),
+            Some(platforms_dir.join("android-37.2"))
+        );
+        assert_eq!(
+            find_platform_dir(&platforms_dir, 38),
+            Some(platforms_dir.join("android-38"))
+        );
+        assert_eq!(find_platform_dir(&platforms_dir, 35), None);
+        assert_eq!(find_platform_dir(&platforms_dir.join("missing"), 37), None);
     }
 }
