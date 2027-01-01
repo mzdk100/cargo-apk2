@@ -1,5 +1,10 @@
 # 已发布
 
+# 1.7.1 (2027-01-01)
+
+- 兼容 Cargo 1.100+ 新的 build-script 输出目录布局（`build/<pkg>/<hash>/run/stdout`），同时保留对旧版 `build/<pkg>-<hash>/output` 的支持，修复 `cargo:rustc-link-search=` 搜索路径丢失导致原生共享库无法打包的问题（[#31](https://github.com/mzdk100/cargo-apk2/pull/31)）。
+- 更新依赖项：`anyhow` 1.0.106、`thiserror` 2.0.30；并刷新 `Cargo.lock` 传递依赖。
+
 # 1.7.0 (2026-12-23)
 
 - 新增 `allow_backup` 配置项（`[package.metadata.android.application]`），序列化为 `android:allowBackup`，未设置时不写入 Manifest，由 Android 保持默认的允许备份行为（[#30](https://github.com/mzdk100/cargo-apk2/pull/30)）。

@@ -58,3 +58,41 @@ pub fn get_libs_search_paths(
 
     Ok(paths)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collects_link_search_paths_from_both_cargo_layouts() {
+        let root = std::env::temp_dir().join("ndk_build2_dylibs_test");
+        let _ = std::fs::remove_dir_all(&root);
+        let build = root
+            .join("aarch64-linux-android")
+            .join("debug")
+            .join("build");
+
+        let legacy = build.join("foo-1234abcd");
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(
+            legacy.join("output"),
+            "cargo:rustc-link-search=native=/legacy/lib\ncargo:rustc-link-search=/legacy/all\n",
+        )
+        .unwrap();
+
+        let modern = build.join("bar").join("5678ef01").join("run");
+        std::fs::create_dir_all(&modern).unwrap();
+        std::fs::write(
+            modern.join("stdout"),
+            "cargo:rustc-link-search=dependency=/modern/lib\ncargo:rustc-link-search=framework=/skip\n",
+        )
+        .unwrap();
+
+        let paths =
+            get_libs_search_paths(&root, "aarch64-linux-android", Path::new("debug")).unwrap();
+        assert_eq!(paths.len(), 3);
+        assert!(paths.contains(&PathBuf::from("/legacy/lib")));
+        assert!(paths.contains(&PathBuf::from("/legacy/all")));
+        assert!(paths.contains(&PathBuf::from("/modern/lib")));
+    }
+}

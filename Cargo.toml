@@ -1,5 +1,5 @@
 [workspace.package]
-version = "1.7.0"
+version = "1.7.1"
 authors = [
     "SmileSky <mzdk100@foxmail.com>",
     "The Rust Windowing contributors",
@@ -13,7 +13,7 @@ rust-version = "1.95.0"
 [workspace.dependencies]
 android-build = { version = "0.1.4", default-features = false }
 android_logger = "0.15.1"
-anyhow = "1.0.105"
+anyhow = "1.0.106"
 cargo-subcommand = "0.12.0"
 clap = "4.6.10"
 dirs = "7.0.0"
@@ -28,7 +28,7 @@ ndk-context = "0.1.1"
 quick-xml = "0.43.0"
 serde = "1.0.230"
 slint = "1.19.1"
-thiserror = "2.0.23"
+thiserror = "2.0.30"
 toml = "1.2.3"
 which = "8.0.7"
 winit = "0.31.0-beta.5"
